@@ -1,0 +1,18 @@
+import 'package:router_builder/builder.dart' as expected;
+
+import 'declared.dart' as local;
+import 'imported.dart' as imported;
+
+void main() {
+  if (local.makeBuilderError() is! expected.RouterBuilderError ||
+      imported.makeBuilderError() is! expected.RouterBuilderError) {
+    throw StateError('A builder constructor call bound to the application class');
+  }
+  if (local.makeAppError() is! local.RouterBuilderError ||
+      imported.makeAppError() is! local.RouterBuilderError) {
+    throw StateError('An application constructor call bound to the builder class');
+  }
+  if (local.builderFactory != expected.generateRouteInfoHelperBuilder) {
+    throw StateError('The builder factory bound to the application function');
+  }
+}

@@ -1,6 +1,7 @@
 # Router Builder
 
-Router Builder simplifies Flutter route management and deep linking through code generation. Define your routes once, and let the generator handle the boilerplate.
+Define Flutter routes with `@RT()`, then use the generated `Routes` and
+`RoutesHelper` classes to look up routes and match incoming deep links.
 
 ## AI coding-assistant support (agent plugin)
 
@@ -61,7 +62,8 @@ under `tool/`. Installation and update instructions are in the
 
 ### Installation
 
-Add to your `pubspec.yaml`:
+For an app that generates routes, add the runtime and build tools to your
+`pubspec.yaml`.
 
 ```yaml
 dependencies:
@@ -72,16 +74,19 @@ dev_dependencies:
   router_builder_generator: ^4.0.0
 ```
 
-`router_builder` is the runtime (annotations, `RouteInfo`, policies, deep
-links). `router_builder_generator` is the build-time generator and belongs in
-`dev_dependencies` — that is what keeps `analyzer`, `build`, and `dart_style`
-out of your app's production dependency graph, where they would otherwise cap
-which versions you are allowed to upgrade to.
+`router_builder` provides the annotations, `RouteInfo`, route policies, and
+deep-link matcher. An app that uses checked-in generated routes only needs
+the runtime. Add the two dev dependencies when you want to regenerate those
+routes. Pub resolves the generator's analyzer and build tools alongside that
+app's other dependencies. Packages that use the runtime alone pass only its
+runtime dependencies on to their consumers.
 
 > Upgrading from 3.x? Route annotations and models keep their imports.
 > Apps that regenerate routes add the generator to their dev dependencies.
-> Custom builders also update build configuration and any direct Dart imports
-> or exports of the old builder. [Migration guide](MIGRATION_GUIDE.md#v3---v4)
+> For custom builders, update the build configuration and run
+> `dart run router_builder_generator:migrate_builder_imports` to preview Dart
+> directive changes. Apply them with `--write` before running general Dart
+> fixes so prefixed names keep their original bindings. [Migration guide](MIGRATION_GUIDE.md#v3---v4)
 
 ### Basic Usage
 
@@ -145,7 +150,7 @@ final deepLinkMap = RoutesHelper.deepLinkMap;
 final args = RouteArgs.fromUri(Routes.profile, Uri.parse('/profile/123?tab=posts'));
 print(args.id); // '123'
 print(args.queryParams); // { 'tab': 'posts' }
-print(args.pathParams); // { }
+print(args.pathParams); // {id: 123}
 ```
 
 ### Interception and resume

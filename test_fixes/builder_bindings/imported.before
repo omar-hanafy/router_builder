@@ -1,0 +1,6 @@
+import 'package:router_builder/builder.dart' as builder;
+
+import 'declared.dart' show RouterBuilderError;
+
+Object makeBuilderError() => builder.RouterBuilderError('duplicate route');
+Object makeAppError() => const RouterBuilderError('application error');

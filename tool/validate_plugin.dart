@@ -184,9 +184,8 @@ void main() {
   if (!skillsDir.existsSync()) {
     fail('missing $pluginDir/skills');
   } else {
-    final skillDirs =
-        skillsDir.listSync().whereType<Directory>().toList()
-          ..sort((a, b) => a.path.compareTo(b.path));
+    final skillDirs = skillsDir.listSync().whereType<Directory>().toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
     if (skillDirs.isEmpty) fail('no skills found under $pluginDir/skills');
     for (final dir in skillDirs) {
       final dirName = dir.path.split(Platform.pathSeparator).last;
@@ -286,10 +285,9 @@ void main() {
   }
 
   // --- pub.dev archive hygiene -------------------------------------------
-  final pubignore =
-      File('.pubignore').existsSync()
-          ? File('.pubignore').readAsStringSync()
-          : '';
+  final pubignore = File('.pubignore').existsSync()
+      ? File('.pubignore').readAsStringSync()
+      : '';
   for (final required in ['plugins/', 'AGENTS.md', 'CLAUDE.md']) {
     if (!pubignore.split('\n').map((l) => l.trim()).contains(required)) {
       fail(

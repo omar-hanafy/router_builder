@@ -23,6 +23,8 @@ jobs:
       - run: dart pub --directory generator get
       - run: dart format --output=none --set-exit-if-changed .
       - run: dart analyze
+      - run: flutter analyze --no-pub
+      - run: dart fix test_fixes --compare-to-golden
       - run: flutter test
       - name: Check the runtime graph for build-time dependencies
         run: |
@@ -34,8 +36,15 @@ jobs:
           done
       - name: Validate repository plugin
         run: dart tool/validate_plugin.dart
-      - name: Validate runtime archive
+      - name: Validate runtime archive and regenerate its hosted example
         run: tool/stage_runtime_archive.sh HEAD "$RUNNER_TEMP/router_builder.tar.gz"
+      - name: Require full pub points for the runtime archive
+        run: |
+          dart pub global activate pana 0.23.14
+          mkdir "$RUNNER_TEMP/runtime-package"
+          tar -xzf "$RUNNER_TEMP/router_builder.tar.gz" -C "$RUNNER_TEMP/runtime-package"
+          cd "$RUNNER_TEMP/runtime-package"
+          "${PUB_CACHE:-$HOME/.pub-cache}/bin/pana" --exit-code-threshold 0 .
 
   generator:
     name: router_builder_generator (${{ matrix.lane }})
@@ -92,6 +101,12 @@ jobs:
           flutter-version: ${{ matrix.version }}
       - name: Generate, compare and exercise routes
         run: tool/verify_generation.sh
+      - name: Run generated routes with the minimum runtime dependencies
+        if: matrix.version == '3.44.0'
+        working-directory: example
+        run: |
+          flutter pub downgrade dart_helper_utils equatable
+          flutter test --no-pub test/generated_routes_test.dart
       - name: Migrate a client of the published 3.x builder
         if: matrix.version == ''
         run: python3 tool/test_v4_migration.py

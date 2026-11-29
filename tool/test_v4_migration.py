@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parent.parent
 GENERATOR = ROOT / "generator"
 FIXTURES = GENERATOR / "test_fixes"
 CODEMOD = ROOT / "tool" / "migrate_to_v4.sh"
+BUILDER_URI = b"package:router_builder/builder.dart"
+GENERATOR_URI = b"package:router_builder_generator/builder.dart"
 
 
 def run(args, cwd, *, umask=-1):
@@ -256,27 +258,57 @@ def check_package_boundaries(app, command):
     print("Package boundaries, explicit nested targets and atomic write permissions passed.", flush=True)
 
 
+def check_filtered_bindings(app, bindings, expected_probe):
+    target = app / "lib" / "filtered"
+    target.mkdir()
+    for name, source in bindings.items():
+        (target / name).write_bytes(source)
+    (target / "verify.dart").write_bytes(expected_probe)
+    scope = ["--code=deprecated_member_use", "lib/filtered"]
+    run(["dart", "fix", "--dry-run", *scope], app)
+    if any((target / name).read_bytes() != source for name, source in bindings.items()):
+        raise AssertionError("The filtered preview edited a builder input")
+    run(["dart", "fix", "--apply", *scope], app)
+    run(["dart", "run", "lib/filtered/verify.dart"], app)
+    for name, source in bindings.items():
+        if (target / name).read_bytes() != source.replace(BUILDER_URI, GENERATOR_URI):
+            raise AssertionError(f"The filtered fix changed more than the import URI in {name}")
+    print("Filtered Dart fixes preserved both exception types and the builder factory.", flush=True)
+
+
 def check_dart_fixes(app, *, standalone=False):
     dedicated = app / "lib" / "directives"
-    elements = app / "lib" / "elements"
+    fixes = app / "lib" / "fixes"
     dedicated.mkdir(parents=True)
-    elements.mkdir()
+    fixes.mkdir()
     originals, expected = {}, {}
-    element_inputs = sorted(FIXTURES.glob("*.dart"))
-    for path in element_inputs:
+    runtime_inputs = sorted((ROOT / "test_fixes").glob("*.dart"))
+    generator_inputs = sorted(FIXTURES.glob("*.dart"))
+    if not runtime_inputs or not generator_inputs:
+        raise AssertionError("Both packages must have Dart fix fixtures")
+    fix_inputs = runtime_inputs + generator_inputs
+    for path in fix_inputs:
+        if path.name in originals:
+            raise AssertionError(f"Duplicate Dart fix fixture name: {path.name}")
         golden = path.with_suffix(".dart.expect")
-        shutil.copyfile(path, elements / path.name)
-        shutil.copyfile(golden, elements / golden.name)
+        shutil.copyfile(path, fixes / path.name)
+        shutil.copyfile(golden, fixes / golden.name)
         originals[path.name], expected[path.name] = path.read_bytes(), golden.read_bytes()
     for before in sorted((FIXTURES / "directives").glob("*.before")):
         name = before.stem + ".dart"
         originals[name] = before.read_bytes()
         expected[name] = before.with_suffix(".after").read_bytes()
+    binding_fixtures = ROOT / "test_fixes" / "builder_bindings"
+    bindings = {path.stem + ".dart": path.read_bytes() for path in binding_fixtures.glob("*.before")}
+    originals.update(bindings)
+    expected.update({name: source.replace(BUILDER_URI, GENERATOR_URI) for name, source in bindings.items()})
+    probe = (binding_fixtures / "verify.probe").read_bytes()
+    (dedicated / "verify.dart").write_bytes(probe)
     # Preserve a UTF-8 BOM and CRLF in a source file with an eligible directive.
     for table in (originals, expected):
         table["windows.dart"] = b"\xef\xbb\xbf" + table["prefixed.dart"].replace(b"\n", b"\r\n")
-    if not element_inputs or len(expected) <= len(element_inputs):
-        raise AssertionError("Missing Dart fix or directive cases")
+    if len(expected) <= len(fix_inputs):
+        raise AssertionError("Missing directive cases")
     for name, data in originals.items():
         (dedicated / name).write_bytes(data)
     shutil.copyfile(FIXTURES / "analysis_options.yaml", app / "analysis_options.yaml")
@@ -292,6 +324,7 @@ def check_dart_fixes(app, *, standalone=False):
         (runtime / "lib").mkdir(parents=True)
         (runtime / "pubspec.yaml").write_text("name: router_builder\nversion: 4.0.0\nenvironment:\n  sdk: ^3.11.0\n")
         shutil.copyfile(ROOT / "lib/builder.dart", runtime / "lib/builder.dart")
+        shutil.copyfile(ROOT / "lib/fix_data.yaml", runtime / "lib/fix_data.yaml")
         shutil.copyfile(ROOT / "lib/src/annotations/route.dart", runtime / "lib/router_builder.dart")
         package_tool = "dart"
     else:
@@ -300,6 +333,7 @@ def check_dart_fixes(app, *, standalone=False):
         pubspec.write_text(header + "  router_builder: 3.1.0\n")
         run(["flutter", "pub", "get"], app)
         run(["dart", "analyze", "--fatal-infos", "lib"], app)
+        run(["dart", "run", "lib/directives/verify.dart"], app)
         print(f"All {len(originals)} directive cases compile against pub.dev router_builder 3.1.0.", flush=True)
 
     pubspec.write_text(
@@ -308,6 +342,8 @@ def check_dart_fixes(app, *, standalone=False):
         + f"  router_builder_generator:\n    path: {json.dumps(str(GENERATOR))}\n"
     )
     run([package_tool, "pub", "get"], app)
+    expected_probe = probe.replace(BUILDER_URI, GENERATOR_URI)
+    (dedicated / "verify.dart").write_bytes(expected_probe)
     command = ["dart", "run", "router_builder_generator:migrate_builder_imports"]
     preview = run(command + ["lib/directives"], app)
     if "Would update 0 " in preview or any((dedicated / n).read_bytes() != data for n, data in originals.items()):
@@ -318,13 +354,23 @@ def check_dart_fixes(app, *, standalone=False):
             raise AssertionError(f"The portable directive migration differs from the golden for {name}")
     if "Updated 0 directive URI(s)." not in run(command + ["--write", "lib/directives"], app):
         raise AssertionError("The directive migration should be idempotent")
+    run(["dart", "run", "lib/directives/verify.dart"], app)
+    print("The directive command preserved both exception types and the builder factory.", flush=True)
 
-    print(run(["dart", "fix", "lib/elements", "--compare-to-golden"], app).strip(), flush=True)
+    # Dart 3.13 added library transforms. Older SDKs need the directive
+    # command for these files, while their generator element fixes still run.
+    dart_version = run(["dart", "--version"], app).split()[3]
+    if tuple(map(int, dart_version.split(".")[:2])) < (3, 13):
+        library_cases = [str(fixes / path.name) for path in runtime_inputs]
+        print(run(command + ["--write", *library_cases], app).strip(), flush=True)
+    else:
+        check_filtered_bindings(app, bindings, expected_probe)
+    print(run(["dart", "fix", "lib/fixes", "--compare-to-golden"], app).strip(), flush=True)
     for _ in range(2):
-        print(run(["dart", "fix", "--apply", "lib/elements"], app).strip(), flush=True)
-        for path in element_inputs:
-            if (elements / path.name).read_bytes() != expected[path.name]:
-                raise AssertionError(f"The Dart element fix differs from {path.name}.expect")
+        print(run(["dart", "fix", "--apply", "lib/fixes"], app).strip(), flush=True)
+        for path in fix_inputs:
+            if (fixes / path.name).read_bytes() != expected[path.name]:
+                raise AssertionError(f"The Dart fix differs from {path.name}.expect")
     run(["dart", "analyze", "--fatal-infos", "lib"], app)
     print("The directive and Dart fix consumers analyze cleanly.", flush=True)
     check_package_boundaries(app, command)

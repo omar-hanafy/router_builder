@@ -89,10 +89,9 @@ extension DeepLinkHandlerUriExtension on Uri {
         .toList(growable: false);
 
     final params = <String, String>{};
-    final len =
-        (uriSegments.length < templateSegments.length)
-            ? uriSegments.length
-            : templateSegments.length;
+    final len = (uriSegments.length < templateSegments.length)
+        ? uriSegments.length
+        : templateSegments.length;
 
     for (var i = 0; i < len; i++) {
       final t = templateSegments[i];

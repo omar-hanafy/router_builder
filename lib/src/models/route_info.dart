@@ -272,14 +272,14 @@ class RouteInfo extends Equatable {
       id: id,
       pathParams: pathParams,
     );
-    final fullPath =
-        parentRoute == null
-            ? segment
-            : _joinPaths(parentRoute.generatePath(), segment);
+    final fullPath = parentRoute == null
+        ? segment
+        : _joinPaths(parentRoute.generatePath(), segment);
     return Uri(
       path: fullPath,
-      queryParameters:
-          (queryParams == null || queryParams.isEmpty) ? null : queryParams,
+      queryParameters: (queryParams == null || queryParams.isEmpty)
+          ? null
+          : queryParams,
     ).toString();
   }
 

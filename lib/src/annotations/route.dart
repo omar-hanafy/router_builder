@@ -1,12 +1,12 @@
-/// Marks a static [RouteInfo] field for code generation.
+/// Marks a `RouteInfo` declaration for code generation.
 ///
-/// Apply this annotation to static const/final RouteInfo fields to include them
-/// in the generated route_info_helper.dart file.
+/// Annotate a public top-level variable or a public static field in a public
+/// class under `lib/`. The generator writes routes to `lib/routes.g.dart` by
+/// default.
 ///
-/// Example:
 /// ```dart
 /// @RT()
-/// static const home = RouteInfo('home', builder: (_, __) => HomeScreen());
+/// const home = RouteInfo('home', child: SizedBox());
 /// ```
 class RT {
   /// Creates an [RT] annotation.
@@ -15,11 +15,11 @@ class RT {
 
 /// Marks a `const RoutePolicy` as the app's global route defaults.
 ///
-/// Exactly one declaration is allowed per package (the generator fails the
-/// build on duplicates, or on a non-const / non-`RoutePolicy` target). The
-/// generator emits `<RoutesHelper>.installDefaults()`; call it once in `main()`.
+/// A package can declare one annotated public top-level or static constant.
+/// The generator fails the build on duplicate policies or a target that is
+/// not a constant `RoutePolicy`. Call the generated
+/// `RoutesHelper.installDefaults()` once in `main()` to install the policy.
 ///
-/// Example:
 /// ```dart
 /// @RTConfig()
 /// const appRoutePolicy = RoutePolicy(mustBeAuthorized: false);

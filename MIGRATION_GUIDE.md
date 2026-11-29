@@ -25,8 +25,7 @@ is now `router_builder_generator`.
 
 Route declarations and application imports of `package:router_builder/router_builder.dart`
 work as before. Custom builders that import or export the old Dart builder
-library must update that URI. Start the hosted upgrade once both packages are
-available at 4.0.0.
+library must update that URI.
 
 ### Why
 
@@ -97,9 +96,9 @@ in YAML is `package:router_builder_generator/builder.dart`.
 
 ### Migrating Dart imports and exports
 
-Run `flutter pub get` after updating the manifest. For a custom Dart builder
-that imports or re-exports `package:router_builder/builder.dart`, preview the
-affected directive locations, then apply the update.
+Run `flutter pub get` after updating the manifest. For every custom Dart
+builder that imports or re-exports `package:router_builder/builder.dart`,
+run the generator's directive command before any general Dart fixes.
 
 ```bash
 dart run router_builder_generator:migrate_builder_imports
@@ -114,13 +113,22 @@ is scanned up to nested package boundaries. Pass a nested package directory or
 a file inside it explicitly when that package is also upgrading. Repeating the
 command after migration reports zero changes. You can also edit the old URI directly.
 
-The deprecated runtime library points developers to the generator, where
-`generateRouteInfoHelperBuilder` and `RouterBuilderError` keep their names.
-The generator also provides `dart fix` element fixes for unprefixed uses.
-Running `dart fix` alone can leave prefixed factory references or re-exports
-unresolved and can drop a `show` clause. Run the dedicated command first to
-retain the full directives. Route annotations and models still come from
-`package:router_builder/router_builder.dart`.
+The factory `generateRouteInfoHelperBuilder` and exception `RouterBuilderError`
+keep their names. For ordinary import and export URIs, this filtered alternative
+was verified on Dart 3.13.5 and 3.14.0. Use the directive command on older
+SDKs that can resolve the generator, and for conditional URI alternatives or
+strings split by comments.
+
+```bash
+dart fix --dry-run --code=deprecated_member_use lib
+dart fix --apply --code=deprecated_member_use lib
+```
+
+An unfiltered bulk fix can remove a prefix from `builder.RouterBuilderError(...)`
+and call a local class of the same name, even when analysis passes. It can also
+make an imported name ambiguous. If you already ran a bulk fix, compare the
+builder directives and call sites with the original diff. Reinstate the original
+prefixes and `show` or `hide` clauses, and keep the new generator URI.
 
 ### Regenerating and verifying
 
@@ -133,12 +141,42 @@ flutter test
 Review the regenerated `lib/routes.g.dart` with the dependency and import
 changes. The resolved `dart_style` version may change line breaks.
 
-### SDK compatibility
+### SDK and runtime dependencies
 
-Check the generator's Dart SDK constraint and the analyzer range supported by
-your Flutter SDK. For example, Flutter 3.44's `meta` pin allows analyzer
-13.0.0. Applications that use only the v4 runtime do not resolve the generator
-or its analyzer dependency.
+The runtime requires Dart 3.10 or later, matching the minimum already imposed
+by the 3.1.0 dependency graph. The standalone generator's minimum is Dart
+3.11.0. Flutter 3.41.0 can use the runtime with checked-in routes. Its
+`meta` pin of 1.17.0 prevents the app from resolving generator 4.0.0,
+whose analyzer requires at least `meta` 1.18.0.
+
+To migrate builder directives on that SDK, use a separate Dart tools package
+with `router_builder_generator: 4.0.0` in its dependencies. From the tools
+package, run `dart run router_builder_generator:migrate_builder_imports /path/to/app/lib`
+and repeat with `--write` before the path. Regenerating routes also requires
+a compatible Flutter SDK. The repository example requires Dart 3.12 or
+later and regenerates on Flutter 3.44.0 with analyzer 13.0.0.
+
+The generated route lookups use `firstWhereOrNull` from `dart_helper_utils`.
+The runtime accepts `>=6.0.1 <8.0.0`. A project with a direct 6.x dependency
+can stay on 6.x. Continue importing `JsonOptions` from
+`package:dart_helper_utils/dart_helper_utils.dart` when passing options to
+`report()`. The example and all three route models' reports were tested with
+6.0.1 on Flutter 3.44.0 and 7.0.1 on Flutter 3.50.1. Choosing helper 7.0.1
+requires Dart 3.13.5 or later. Check its migration notes if your own code
+also uses helper extensions. [Helper 7 changes](https://pub.dev/packages/dart_helper_utils/versions/7.0.1/changelog)
+
+If your lockfile moves to `convert_object` 1.1.2, as required by helper
+7.0.1, check any saved `report()` output containing `ByteData` views or
+negative ISO durations. Reports now encode only the bytes in the view, and
+a duration of −1.25 seconds becomes `-PT1.25S` with
+`DurationStrategy.iso8601`. [Conversion changes](https://pub.dev/packages/convert_object/versions/1.1.2/changelog)
+
+The runtime accepts Equatable 2.0.8 through 3.x. If your lockfile selects
+3.x, two `RouteArgs` with custom payloads of different runtime types can now
+compare equal when the payloads' `==` treats them as equal. Review tests that
+depend on that distinction. With `stringify` disabled, route models now use
+`Object.toString()` where 2.x returned the type name. Use `route.name` for a
+route identifier or `report()` for structured diagnostics.
 
 ### Quick reference (v3 -> v4)
 

@@ -4,9 +4,9 @@ import 'package:router_builder/src/models/duplicate_route_behavior.dart';
 
 /// A comprehensive, cascading policy for route behavior.
 ///
-/// Every field is nullable; `null` means "not set at this level, defer down the
-/// chain" (`args.policy` -> `route.policy` -> [RouterBuilderConfig.defaults]).
-/// Use [merge] as the single resolution primitive.
+/// A null field inherits its value from the next policy. Route arguments use
+/// [merge] to apply `args.policy` over `route.policy` over
+/// `RouterBuilderConfig.defaults`.
 class RoutePolicy extends Equatable {
   /// Creates a route policy. All fields are optional and default to `null`.
   const RoutePolicy({
