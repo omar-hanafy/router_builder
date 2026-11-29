@@ -32,11 +32,9 @@ dart tool/validate_plugin.dart               # AI plugin tree: versions, paths, 
 
 For releases run `dart pub publish --dry-run` in `generator/` and
 `tool/stage_runtime_archive.sh HEAD /tmp/router_builder.tar.gz` for the
-runtime, choosing a new archive path. The runtime tag workflow packages
-`.github/pub-runtime/`, whose links point to the maintained sources. Keep
-new entrypoints and assets represented there. The archive check compares
-its output with the root release files and exercises the archived example
-against the hosted generator. Inspect both packages' file lists.
+runtime, choosing a new archive path. The archive check compares the generator's
+normal and standalone package contents and exercises the archived runtime
+example against the hosted generator. Inspect both packages' file lists.
 
 ## Boundaries
 
@@ -120,10 +118,18 @@ example from the staged runtime archive against the matching hosted generator.
 The local `example/pubspec_overrides.yaml` is for developing both packages
 together.
 
-Use annotated `router_builder-vX.Y.Z` tags for the runtime and
-`router_builder_generator-vX.Y.Z` tags for the generator. Tag the reviewed
-merge on `main` and keep every release tag immutable. Require full points
-from `pana --exit-code-threshold 0 .` for the runtime archive and for
-`generator/`. Each package has its own tag-triggered Trusted Publisher
-workflow and pub.dev registration. The generator workflow validates its
-manually published first version.
+For a runtime release, wait for the source PR and its merge on `main` to pass
+CI. Stage the archive at that merge. From the source checkout run
+`python3 tool/prepare_runtime_release.py <full-main-sha> <archive> <empty-worktree>`.
+Create that worktree with `git worktree add --no-checkout -b <proposal> <path> origin/release/runtime`.
+In the new worktree stage the entire projection, including removals, and open
+a PR targeting the protected `release/runtime` branch. The committed
+`.github/runtime-source` records the source merge.
+
+Review the actual release PR head and record the review on the PR. Verify its
+archive check and the merged release commit's check before tagging the
+release merge with an annotated `router_builder-vX.Y.Z` tag. The official
+publisher archives the root of that tag. Generator releases use annotated
+`router_builder_generator-vX.Y.Z` tags on reviewed `main` merges. Keep every
+release tag immutable. Each package has its own pub.dev registration and
+requires full Pana points.
