@@ -83,8 +83,10 @@ runtime dependencies on to their consumers.
 
 > Upgrading from 3.x? Route annotations and models keep their imports.
 > Apps that regenerate routes add the generator to their dev dependencies.
-> Custom builders also update build configuration and any direct Dart imports
-> or exports of the old builder. [Migration guide](MIGRATION_GUIDE.md#v3---v4)
+> For custom builders, update the build configuration and run
+> `dart run router_builder_generator:migrate_builder_imports` to preview Dart
+> directive changes. Apply them with `--write` before running general Dart
+> fixes so prefixed names keep their original bindings. [Migration guide](MIGRATION_GUIDE.md#v3---v4)
 
 ### Basic Usage
 

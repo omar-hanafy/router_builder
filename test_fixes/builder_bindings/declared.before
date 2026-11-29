@@ -1,0 +1,13 @@
+import 'package:router_builder/builder.dart' as builder;
+
+class RouterBuilderError implements Exception {
+  const RouterBuilderError(this.message);
+
+  final String message;
+}
+
+Object? generateRouteInfoHelperBuilder(Object? options) => options;
+
+Object makeBuilderError() => builder.RouterBuilderError('duplicate route');
+Object makeAppError() => const RouterBuilderError('application error');
+Object get builderFactory => builder.generateRouteInfoHelperBuilder;

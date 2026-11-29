@@ -96,9 +96,9 @@ in YAML is `package:router_builder_generator/builder.dart`.
 
 ### Migrating Dart imports and exports
 
-Run `flutter pub get` after updating the manifest. For a custom Dart builder
-that imports or re-exports `package:router_builder/builder.dart`, preview the
-affected directive locations, then apply the update.
+Run `flutter pub get` after updating the manifest. For every custom Dart
+builder that imports or re-exports `package:router_builder/builder.dart`,
+run the generator's directive command before any general Dart fixes.
 
 ```bash
 dart run router_builder_generator:migrate_builder_imports
@@ -113,17 +113,22 @@ is scanned up to nested package boundaries. Pass a nested package directory or
 a file inside it explicitly when that package is also upgrading. Repeating the
 command after migration reports zero changes. You can also edit the old URI directly.
 
-The builder factory `generateRouteInfoHelperBuilder` and exception
-`RouterBuilderError` keep their names. On Dart 3.11 and 3.12, use the dedicated
-command above to move the library. From Dart 3.13, `dart fix --dry-run` can
-also preview the move for ordinary imports and re-exports, and
-`dart fix --apply` applies it. Add the generator dependency first.
+The factory `generateRouteInfoHelperBuilder` and exception `RouterBuilderError`
+keep their names. For ordinary import and export URIs, this filtered alternative
+was verified on Dart 3.13.5 and 3.14.0. Use the directive command on older
+SDKs that can resolve the generator, and for conditional URI alternatives or
+strings split by comments.
 
-Use the dedicated command above first if you want to preserve every directive.
-On Dart 3.14.0, the generator's bulk element fixes can add an unprefixed
-import alongside an existing prefix or `show` clause. A bulk fix can also skip
-conditional URI alternatives and URIs written as adjacent string literals. The dedicated command handles these
-forms. Review the diff before regenerating.
+```bash
+dart fix --dry-run --code=deprecated_member_use lib
+dart fix --apply --code=deprecated_member_use lib
+```
+
+An unfiltered bulk fix can remove a prefix from `builder.RouterBuilderError(...)`
+and call a local class of the same name, even when analysis passes. It can also
+make an imported name ambiguous. If you already ran a bulk fix, compare the
+builder directives and call sites with the original diff. Reinstate the original
+prefixes and `show` or `hide` clauses, and keep the new generator URI.
 
 ### Regenerating and verifying
 
@@ -139,10 +144,17 @@ changes. The resolved `dart_style` version may change line breaks.
 ### SDK and runtime dependencies
 
 The runtime requires Dart 3.10 or later, matching the minimum already imposed
-by the 3.1.0 dependency graph. The generator requires Dart 3.11 or later.
-The repository example requires Dart 3.12 or later. When regenerating routes,
-the Flutter SDK's dependency pins also apply. For example, Flutter 3.44.0
-can resolve analyzer 13.0.0.
+by the 3.1.0 dependency graph. The standalone generator's minimum is Dart
+3.11.0. Flutter 3.41.0 can use the runtime with checked-in routes. Its
+`meta` pin of 1.17.0 prevents the app from resolving generator 4.0.0,
+whose analyzer requires at least `meta` 1.18.0.
+
+To migrate builder directives on that SDK, use a separate Dart tools package
+with `router_builder_generator: 4.0.0` in its dependencies. From the tools
+package, run `dart run router_builder_generator:migrate_builder_imports /path/to/app/lib`
+and repeat with `--write` before the path. Regenerating routes also requires
+a compatible Flutter SDK. The repository example requires Dart 3.12 or
+later and regenerates on Flutter 3.44.0 with analyzer 13.0.0.
 
 The generated route lookups use `firstWhereOrNull` from `dart_helper_utils`.
 The runtime accepts `>=6.0.1 <8.0.0`. A project with a direct 6.x dependency

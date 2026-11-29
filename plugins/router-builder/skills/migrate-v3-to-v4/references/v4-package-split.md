@@ -46,10 +46,10 @@ ecosystem publishes a new analyzer major.
 
 ## SDK compatibility
 
-The runtime requires Dart 3.10 or later. The generator requires Dart 3.11
-or later, and the repository example requires Dart 3.12 or later. Flutter
-3.44.x pins `meta` at 1.18.0 and can resolve analyzer 13.0.0. Inspect the
-Flutter release and solver output when diagnosing a different graph.
+The runtime requires Dart 3.10 or later. The standalone generator's minimum
+is Dart 3.11.0, and the repository example requires Dart 3.12 or later.
+Regenerating inside a Flutter app also requires compatible SDK pins. Flutter
+3.44.0 pins `meta` at 1.18.0 and can resolve analyzer 13.0.0.
 
 Generated route lookups need `dart_helper_utils >=6.0.1 <8.0.0`. A project
 can retain 6.x on an older SDK. Helper 7.0.1 requires Dart 3.13.5.
@@ -76,10 +76,11 @@ editing the manifest or sibling `build.yaml`.
   `dart run router_builder_generator:migrate_builder_imports` and repeat with
   `--write`. It updates complete directives, including prefixed, conditional
   and `show` imports and re-exports. You can also replace the URI by hand.
-  With both dependencies resolved, Dart 3.13 and later can apply the library
-  move to ordinary builder imports and re-exports through `dart fix`.
-  Element fixes can add an unprefixed import.
-  Use the dedicated command for conditional URIs and split string literals.
+  Run this command before general Dart fixes. An unfiltered bulk fix can
+  remove a builder prefix and bind a call to a same-named local class, or
+  make an imported class ambiguous. For ordinary directives on Dart 3.13.5
+  and 3.14.0, preview with `dart fix --dry-run --code=deprecated_member_use lib`
+  and apply with `dart fix --apply --code=deprecated_member_use lib`.
   The runtime barrel stays at
   `package:router_builder/router_builder.dart`.
 

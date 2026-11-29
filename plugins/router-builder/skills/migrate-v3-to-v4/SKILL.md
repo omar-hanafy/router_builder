@@ -53,11 +53,12 @@ dart run router_builder_generator:migrate_builder_imports --write
 The first migration command previews file locations. The second changes Dart
 imports and exports of `package:router_builder/builder.dart` to
 `package:router_builder_generator/builder.dart`, including conditional URIs.
-Prefixes, import combinators and comments stay in place. On Dart 3.13 and
-later, after resolving both packages, `dart fix` also works for ordinary
-imports and re-exports. Its element fixes can add an unprefixed import alongside an
-existing prefix or `show` clause. Use the directive migration first to retain
-these forms and update conditional URIs.
+Prefixes, import combinators and comments stay in place. Run this command
+before general Dart fixes. An unfiltered bulk fix can bind a builder exception
+to a local class of the same name even when analysis passes, or make an import
+ambiguous. For ordinary import and export URIs on Dart 3.13.5 and 3.14.0,
+`dart fix --dry-run --code=deprecated_member_use lib` previews the alternative
+and `dart fix --apply --code=deprecated_member_use lib` applies it.
 The factory `generateRouteInfoHelperBuilder` and exception `RouterBuilderError`
 retain their names. Application imports of the runtime barrel stay as they are.
 

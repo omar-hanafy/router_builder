@@ -11,10 +11,11 @@
   the analyzer and build toolchain through the runtime.
 - Custom builders use `router_builder_generator:generate_route_info_helper`
   in build configuration and `package:router_builder_generator/builder.dart`
-  in Dart. After adding the generator, `dart fix` on Dart 3.13 or later can
-  update ordinary builder directives. For conditional directives and import
-  prefixes, preview `dart run router_builder_generator:migrate_builder_imports`
-  and add `--write` to apply. The generator requires Dart 3.11 or later and
+  in Dart. After adding the generator, preview
+  `dart run router_builder_generator:migrate_builder_imports` and add
+  `--write` to apply. Run it before other bulk fixes to preserve prefixes,
+  conditional imports and references to same-named classes. The generator
+  requires Dart 3.11 or later and
   supports analyzer 13.x and 14.x. [Migration guide](MIGRATION_GUIDE.md#v3---v4)
 - The runtime accepts `dart_helper_utils` 6.0.1 through 7.x and `equatable`
   2.0.8 through 3.x. The helper minimum provides `firstWhereOrNull` for
