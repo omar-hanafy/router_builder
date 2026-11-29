@@ -4,9 +4,14 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches-ignore: ['release/runtime']
 
 permissions:
   contents: read
+
+env:
+  # A PR checks its merge result as the prospective default. Main checks GitHub.
+  PANA_CANDIDATE_SHA: ${{ github.event_name == 'pull_request' && github.sha || '' }}
 
 jobs:
   runtime:
@@ -38,13 +43,22 @@ jobs:
         run: dart tool/validate_plugin.dart
       - name: Validate runtime archive and regenerate its hosted example
         run: tool/stage_runtime_archive.sh HEAD "$RUNNER_TEMP/router_builder.tar.gz"
-      - name: Require full pub points for the runtime archive
+      - name: Package a prospective release checkout
+        run: |
+          release="$RUNNER_TEMP/release-checkout"
+          python3 tool/prepare_runtime_release.py "$(git rev-parse HEAD)" "$RUNNER_TEMP/router_builder.tar.gz" "$release"
+          git -C "$release" init --quiet
+          git -C "$release" add --force --all
+          git -C "$release" -c user.name=CI -c user.email=ci@example.invalid commit --quiet -m "Verify runtime release"
+          tool/verify_runtime_projection.sh HEAD "$RUNNER_TEMP/router_builder.tar.gz" \
+            "$release" "$RUNNER_TEMP/checked-runtime.tar.gz"
+      - name: Require full pub points for the runtime and its release archive
         run: |
           dart pub global activate pana 0.23.14
+          tool/check_pub_points.sh . "$PANA_CANDIDATE_SHA"
           mkdir "$RUNNER_TEMP/runtime-package"
-          tar -xzf "$RUNNER_TEMP/router_builder.tar.gz" -C "$RUNNER_TEMP/runtime-package"
-          cd "$RUNNER_TEMP/runtime-package"
-          "${PUB_CACHE:-$HOME/.pub-cache}/bin/pana" --exit-code-threshold 0 .
+          tar -xzf "$RUNNER_TEMP/checked-runtime.tar.gz" -C "$RUNNER_TEMP/runtime-package"
+          tool/check_pub_points.sh "$RUNNER_TEMP/runtime-package" "$PANA_CANDIDATE_SHA"
 
   generator:
     name: router_builder_generator (${{ matrix.lane }})
@@ -82,7 +96,7 @@ jobs:
         working-directory: generator
         run: |
           dart pub global activate pana 0.23.14
-          pana --exit-code-threshold 0 .
+          ../tool/check_pub_points.sh . "$PANA_CANDIDATE_SHA"
 
   example:
     name: example (Flutter ${{ matrix.version || 'stable' }})

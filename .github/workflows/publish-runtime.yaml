@@ -13,6 +13,7 @@ jobs:
     outputs:
       dart-sdk: ${{ steps.archive.outputs.sdk }}
     permissions:
+      actions: read
       contents: read
       pull-requests: read
     steps:
@@ -20,31 +21,29 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Check the runtime version and reviewed merge
+      - name: Load the verifier from the recorded main commit
+        shell: bash
+        run: |
+          source_sha=$(cat .github/runtime-source)
+          [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]]
+          git rev-list --first-parent origin/main | grep -Fx "$source_sha"
+          git worktree add --detach "$RUNNER_TEMP/runtime-source" "$source_sha"
+      - name: Require the annotated tag, reviewed release merge and successful projection
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: '"$RUNNER_TEMP/runtime-source/tool/check_runtime_release_tag.sh"'
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+      - name: Verify the tagged archive and identify its packaging SDK
+        id: archive
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          grep -Fx 'name: router_builder' pubspec.yaml
-          version=$(sed -n 's/^version: //p' pubspec.yaml)
-          test -n "$version"
-          test "$GITHUB_REF_NAME" = "router_builder-v$version"
-          test "$(git cat-file -t "$GITHUB_REF")" = tag
-          commit=$(git rev-parse "$GITHUB_REF^{commit}")
-          test "$commit" = "$(git rev-parse HEAD)"
-          git rev-list --first-parent origin/main | grep -Fx "$commit"
-          gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$commit/pulls" \
-            --jq '.[] | select(.base.ref == "main" and .merged_at != null) | .merge_commit_sha' |
-            grep -Fx "$commit"
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: stable
-      - name: Verify the tagged runtime archive before upload
-        id: archive
-        run: |
-          tool/stage_runtime_archive.sh HEAD "$RUNNER_TEMP/router_builder.tar.gz"
+          "$RUNNER_TEMP/runtime-source/tool/verify_runtime_release.sh" "$GITHUB_WORKSPACE"
           sdk=$(dart --version | awk '{print $4}')
-          test -n "$sdk"
+          [[ "$sdk" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "sdk=$sdk" >> "$GITHUB_OUTPUT"
 
   publish:
@@ -54,6 +53,6 @@ jobs:
       id-token: write
     uses: dart-lang/setup-dart/.github/workflows/publish.yml@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
     with:
-      working-directory: .github/pub-runtime
+      working-directory: '.'
       sdk: ${{ needs.check-tag.outputs.dart-sdk }}
       use-flutter: true

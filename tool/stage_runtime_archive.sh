@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify the tagged publisher's file selection, dry-run it, and test its example.
+# Stage the runtime from a source revision and test its bundled example.
 set -euo pipefail
 
 if [[ $# -ne 2 ]]; then
@@ -23,18 +23,13 @@ git init --quiet "$scratch/source"
 git -C "$scratch/source" fetch --quiet --depth=1 "$repo" "$revision"
 git -C "$scratch/source" switch --quiet --detach FETCH_HEAD
 
-# Compare the official workflow's untouched Git checkout with the root runtime
-# package. Pub applies ancestor ignore files when publishing nested packages.
+# The release branch contains this runtime package without the sibling generator.
 git -C "$repo" archive "$revision" -- . ':(exclude)generator' \
   ':(exclude,glob)**/pubspec_overrides.yaml' | tar -xf - -C "$scratch/reference"
 
 archive="$scratch/router_builder.tar.gz"
-publish_dir="$scratch/source/.github/pub-runtime"
-# The official publisher builds its archive from a separate, fresh checkout.
-dart pub publish --directory="$publish_dir" --to-archive="$archive" --skip-validation
 dart pub publish --directory="$scratch/reference" \
-  --to-archive="$scratch/reference.tar.gz" --skip-validation
-python3 "$repo/tool/compare_package_archives.py" "$scratch/reference.tar.gz" "$archive"
+  --to-archive="$archive" --skip-validation
 
 # A root .pubignore can accidentally suppress the generator's own published
 # files. Check the normal nested package against its standalone Git tree.
@@ -59,7 +54,7 @@ for file in pubspec.yaml lib/router_builder.dart lib/fix_data.yaml example/pubsp
   fi
 done
 (
-  cd "$publish_dir"
+  cd "$scratch/reference"
   dart pub get
   dart pub publish --dry-run
 )

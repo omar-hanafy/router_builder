@@ -1,0 +1,72 @@
+name: Verify runtime release
+
+on:
+  # A release PR can edit workflow files. Run the base workflow and verify Git
+  # blobs against trusted main before materializing the candidate package.
+  pull_request_target:
+    branches: [release/runtime]
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [release/runtime]
+
+permissions: {}
+
+env:
+  CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  verify:
+    name: Verify the runtime release tree
+    if: >-
+      (github.event_name == 'pull_request_target' &&
+       github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'push' && !github.event.created && !github.event.deleted)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check out trusted source and repository history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          path: trusted
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Open candidate Git objects without checking out candidate files
+        run: |
+          git -C trusted worktree add --quiet --no-checkout --detach "$RUNNER_TEMP/candidate" "$CANDIDATE_SHA"
+          test "$(git -C "$RUNNER_TEMP/candidate" rev-parse HEAD)" = "$CANDIDATE_SHA"
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+      - name: Verify source provenance, projection, archives and hosted example
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          args=("$RUNNER_TEMP/candidate")
+          if [[ $GITHUB_EVENT_NAME == pull_request_target ]]; then
+            args+=(--current-main)
+          fi
+          trusted/tool/verify_runtime_release.sh "${args[@]}"
+
+  report:
+    name: Record release verification
+    needs: verify
+    if: always() && needs.verify.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - name: Report the result on the exact candidate SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.verify.result }}
+        run: |
+          state=failure
+          if [[ $RESULT == success ]]; then state=success; fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$CANDIDATE_SHA" \
+            -f state="$state" -f context=runtime-release/projection \
+            -f description="Runtime source and release archive verification: $RESULT" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
