@@ -17,6 +17,8 @@ docs/
 plugins/
 AGENTS.md
 CLAUDE.md
+
+tool/compare_package_archives.py
 tool/stage_runtime_archive.sh
 tool/validate_plugin.dart
 tool/test_analyzer_matrix.sh
@@ -26,5 +28,5 @@ tool/verify_generation.sh
 # The private example resolves its generator from a public source.
 example/pubspec_overrides.yaml
 
-# Pub applies repository ignore rules to nested package publications as well.
-# The runtime archive is staged from the release revision without generator/.
+# Pub reads these rules from both nested packages. The publisher uses
+# .github/pub-runtime to package the runtime without hiding generator/ from Pub.

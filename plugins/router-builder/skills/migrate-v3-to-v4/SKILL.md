@@ -53,9 +53,11 @@ dart run router_builder_generator:migrate_builder_imports --write
 The first migration command previews file locations. The second changes Dart
 imports and exports of `package:router_builder/builder.dart` to
 `package:router_builder_generator/builder.dart`, including conditional URIs.
-Prefixes, import combinators and comments stay in place. The separate
-`dart fix` element transforms cover unprefixed uses. They can leave a prefixed
-factory reference or re-export unresolved, so use the directive migration first.
+Prefixes, import combinators and comments stay in place. On Dart 3.13 and
+later, after resolving both packages, `dart fix` also works for ordinary
+imports and re-exports. Its element fixes can add an unprefixed import alongside an
+existing prefix or `show` clause. Use the directive migration first to retain
+these forms and update conditional URIs.
 The factory `generateRouteInfoHelperBuilder` and exception `RouterBuilderError`
 retain their names. Application imports of the runtime barrel stay as they are.
 

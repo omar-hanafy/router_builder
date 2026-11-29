@@ -1,11 +1,7 @@
-# analysis_options.yaml — publishable packages focus
-# Conservative defaults + strict import/pubspec hygiene for pub.dev
-
 include: package:flutter_lints/flutter.yaml
 
 linter:
   rules:
-    # --- Hygiene that directly affects publishability / maintainability ---
     always_use_package_imports: true
     avoid_relative_lib_imports: true
     depend_on_referenced_packages: true
@@ -15,20 +11,57 @@ linter:
 
     library_private_types_in_public_api: true
 
-    # --- Sensible preferences that rarely cause churn ---
     prefer_single_quotes: true
     prefer_const_constructors: true
     sort_pub_dependencies: true
 
-    # --- Turn OFF chatty / conflicting style nits ---
+    # Resource handling and correctness.
+    avoid_slow_async_io: true
+    cancel_subscriptions: true
+    unawaited_futures: true
+    avoid_type_to_string: true
+    test_types_in_equals: true
+    throw_in_finally: true
+    only_throw_errors: true
+    unnecessary_statements: true
+    no_self_assignments: true
+    no_literal_bool_comparisons: true
+
+    # Public API, Dartdoc, and source consistency.
+    comment_references: true
+    deprecated_member_use_from_same_package: true
+    directives_ordering: true
+    combinators_ordering: true
+    document_ignores: true
+    avoid_positional_boolean_parameters: true
+    avoid_equals_and_hash_code_on_mutable_classes: true
+    use_setters_to_change_properties: true
+    avoid_returning_this: true
+    prefer_asserts_with_message: true
+    avoid_multiple_declarations_per_line: true
+    avoid_bool_literals_in_conditional_expressions: true
+    matching_super_parameters: true
+    unnecessary_parenthesis: true
+    use_string_buffers: true
+    use_enums: true
+
+    # Flutter widgets and immutable collections.
+    prefer_const_literals_to_create_immutables: true
+    use_colored_box: true
+    use_decorated_box: true
+    sized_box_shrink_expand: true
+
     prefer_relative_imports: false          # conflicts with package imports
     lines_longer_than_80_chars: false       # let formatter/IDE handle this
     constant_identifier_names: false        # don’t fight existing APIs
     avoid_print: false                      # allow prints in packages by default
 
-    # You can re-enable more rules later per repo as you like.
-
 analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+
   # Keep analyzer from touching codegen / tool output
   exclude:
     - "**/*.g.dart"
@@ -41,6 +74,8 @@ analyzer:
     - "lib/**/generated/**"
     - "build/**"
     - ".dart_tool/**"
+    # The migration test analyzes legacy inputs against both package versions.
+    - "test_fixes/**"
 
   # Escalate only the things that matter for publish; keep noise low.
   errors:
@@ -50,6 +85,7 @@ analyzer:
     depend_on_referenced_packages: error
     implementation_imports: error
     secure_pubspec_urls: error
+    public_member_api_docs: error
 
     # Keep these helpful but non-blocking
     library_private_types_in_public_api: warning
@@ -58,7 +94,6 @@ analyzer:
     deprecated_member_use_from_same_package: warning
     unawaited_futures: warning
     comment_references: info
-    public_member_api_docs: error                   # pana/doc coverage is separate
 
     # Quiet common time-wasters
     constant_identifier_names: ignore

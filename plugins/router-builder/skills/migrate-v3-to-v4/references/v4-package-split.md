@@ -46,10 +46,16 @@ ecosystem publishes a new analyzer major.
 
 ## SDK compatibility
 
-The generator's pubspec declares its Dart and analyzer ranges. Flutter 3.44.x
-pins `meta` at 1.18.0 and can resolve analyzer 13.0.0. Inspect the actual
-Flutter release and the solver output when diagnosing a different graph. A
-consumer that uses only the runtime avoids the generator's dependencies.
+The runtime requires Dart 3.10 or later. The generator requires Dart 3.11
+or later, and the repository example requires Dart 3.12 or later. Flutter
+3.44.x pins `meta` at 1.18.0 and can resolve analyzer 13.0.0. Inspect the
+Flutter release and solver output when diagnosing a different graph.
+
+Generated route lookups need `dart_helper_utils >=6.0.1 <8.0.0`. A project
+can retain 6.x on an older SDK. Helper 7.0.1 requires Dart 3.13.5.
+The runtime accepts Equatable 2.0.8 through 3.x. With 3.x, check custom
+payload equality across different runtime types and any assertions on route
+model strings with `stringify` disabled.
 
 ## Applying the migration
 
@@ -70,8 +76,11 @@ editing the manifest or sibling `build.yaml`.
   `dart run router_builder_generator:migrate_builder_imports` and repeat with
   `--write`. It updates complete directives, including prefixed, conditional
   and `show` imports and re-exports. You can also replace the URI by hand.
-  `dart fix` independently supports unprefixed references and may leave other
-  forms incomplete. The runtime barrel stays at
+  With both dependencies resolved, Dart 3.13 and later can apply the library
+  move to ordinary builder imports and re-exports through `dart fix`.
+  Element fixes can add an unprefixed import.
+  Use the dedicated command for conditional URIs and split string literals.
+  The runtime barrel stays at
   `package:router_builder/router_builder.dart`.
 
 Run `dart run build_runner build` and review the generated routes. An updated

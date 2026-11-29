@@ -1,0 +1,8 @@
+version: 1
+transforms:
+  - title: 'Use the builder library from router_builder_generator'
+    date: 2026-11-29
+    library: 'package:router_builder/builder.dart'
+    changes:
+      - kind: 'replacedBy'
+        newLibrary: 'package:router_builder_generator/builder.dart'

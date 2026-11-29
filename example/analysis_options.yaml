@@ -1,8 +1,18 @@
+# The generation check also analyzes this example in an isolated consumer.
+include: package:flutter_lints/flutter.yaml
+
 analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
   exclude:
     - build/**
-include: package:flutter_lints/flutter.yaml
 
 linter:
   rules:
+    unawaited_futures: true
+    cancel_subscriptions: true
+    avoid_slow_async_io: true
     public_member_api_docs: false
+    avoid_print: false

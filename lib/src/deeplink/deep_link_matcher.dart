@@ -37,8 +37,9 @@ class DeepLinkMatcher {
         .toList(growable: false);
     final scheme = incoming.scheme.toLowerCase();
     final host = incoming.host.toLowerCase();
-    final params =
-        incoming.queryParameters.isEmpty ? null : incoming.queryParameters;
+    final params = incoming.queryParameters.isEmpty
+        ? null
+        : incoming.queryParameters;
 
     if ((scheme == 'http' || scheme == 'https') &&
         lowerHosts.any(

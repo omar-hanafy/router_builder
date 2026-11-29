@@ -1,4 +1,5 @@
 # CHANGELOG
+
 ## 4.0.0
 
 - **Breaking.** The code generator moved to `router_builder_generator`.
@@ -8,13 +9,18 @@
 - The runtime depends on Flutter, `dart_helper_utils` and `equatable`. Apps
   and libraries can now use existing generated routes without resolving
   the analyzer and build toolchain through the runtime.
-- Custom generator integrations use
-  `router_builder_generator:generate_route_info_helper` in build
-  configuration and `package:router_builder_generator/builder.dart` in
-  builder imports. Preview direct Dart import and export migrations with
-  `dart run router_builder_generator:migrate_builder_imports` after upgrading
-  both packages. Add `--write` to apply them. The generator requires Dart 3.11 or later and
+- Custom builders use `router_builder_generator:generate_route_info_helper`
+  in build configuration and `package:router_builder_generator/builder.dart`
+  in Dart. After adding the generator, `dart fix` on Dart 3.13 or later can
+  update ordinary builder directives. For conditional directives and import
+  prefixes, preview `dart run router_builder_generator:migrate_builder_imports`
+  and add `--write` to apply. The generator requires Dart 3.11 or later and
   supports analyzer 13.x and 14.x. [Migration guide](MIGRATION_GUIDE.md#v3---v4)
+- The runtime accepts `dart_helper_utils` 6.0.1 through 7.x and `equatable`
+  2.0.8 through 3.x. The helper minimum provides `firstWhereOrNull` for
+  generated route lookups. The runtime now declares Dart 3.10 as its
+  minimum, matching the SDK already required by its dependencies. Apps on
+  Dart 3.10 through 3.13.4 can resolve compatible 6.x helpers.
 
 ## 3.1.0
 

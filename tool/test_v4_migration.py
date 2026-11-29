@@ -258,15 +258,21 @@ def check_package_boundaries(app, command):
 
 def check_dart_fixes(app, *, standalone=False):
     dedicated = app / "lib" / "directives"
-    elements = app / "lib" / "elements"
+    fixes = app / "lib" / "fixes"
     dedicated.mkdir(parents=True)
-    elements.mkdir()
+    fixes.mkdir()
     originals, expected = {}, {}
-    element_inputs = sorted(FIXTURES.glob("*.dart"))
-    for path in element_inputs:
+    runtime_inputs = sorted((ROOT / "test_fixes").glob("*.dart"))
+    generator_inputs = sorted(FIXTURES.glob("*.dart"))
+    if not runtime_inputs or not generator_inputs:
+        raise AssertionError("Both packages must have Dart fix fixtures")
+    fix_inputs = runtime_inputs + generator_inputs
+    for path in fix_inputs:
+        if path.name in originals:
+            raise AssertionError(f"Duplicate Dart fix fixture name: {path.name}")
         golden = path.with_suffix(".dart.expect")
-        shutil.copyfile(path, elements / path.name)
-        shutil.copyfile(golden, elements / golden.name)
+        shutil.copyfile(path, fixes / path.name)
+        shutil.copyfile(golden, fixes / golden.name)
         originals[path.name], expected[path.name] = path.read_bytes(), golden.read_bytes()
     for before in sorted((FIXTURES / "directives").glob("*.before")):
         name = before.stem + ".dart"
@@ -275,8 +281,8 @@ def check_dart_fixes(app, *, standalone=False):
     # Preserve a UTF-8 BOM and CRLF in a source file with an eligible directive.
     for table in (originals, expected):
         table["windows.dart"] = b"\xef\xbb\xbf" + table["prefixed.dart"].replace(b"\n", b"\r\n")
-    if not element_inputs or len(expected) <= len(element_inputs):
-        raise AssertionError("Missing Dart fix or directive cases")
+    if len(expected) <= len(fix_inputs):
+        raise AssertionError("Missing directive cases")
     for name, data in originals.items():
         (dedicated / name).write_bytes(data)
     shutil.copyfile(FIXTURES / "analysis_options.yaml", app / "analysis_options.yaml")
@@ -292,6 +298,7 @@ def check_dart_fixes(app, *, standalone=False):
         (runtime / "lib").mkdir(parents=True)
         (runtime / "pubspec.yaml").write_text("name: router_builder\nversion: 4.0.0\nenvironment:\n  sdk: ^3.11.0\n")
         shutil.copyfile(ROOT / "lib/builder.dart", runtime / "lib/builder.dart")
+        shutil.copyfile(ROOT / "lib/fix_data.yaml", runtime / "lib/fix_data.yaml")
         shutil.copyfile(ROOT / "lib/src/annotations/route.dart", runtime / "lib/router_builder.dart")
         package_tool = "dart"
     else:
@@ -319,12 +326,18 @@ def check_dart_fixes(app, *, standalone=False):
     if "Updated 0 directive URI(s)." not in run(command + ["--write", "lib/directives"], app):
         raise AssertionError("The directive migration should be idempotent")
 
-    print(run(["dart", "fix", "lib/elements", "--compare-to-golden"], app).strip(), flush=True)
+    # Dart 3.13 added library transforms. Older SDKs need the directive
+    # command for these files, while their generator element fixes still run.
+    dart_version = run(["dart", "--version"], app).split()[3]
+    if tuple(map(int, dart_version.split(".")[:2])) < (3, 13):
+        library_cases = [str(fixes / path.name) for path in runtime_inputs]
+        print(run(command + ["--write", *library_cases], app).strip(), flush=True)
+    print(run(["dart", "fix", "lib/fixes", "--compare-to-golden"], app).strip(), flush=True)
     for _ in range(2):
-        print(run(["dart", "fix", "--apply", "lib/elements"], app).strip(), flush=True)
-        for path in element_inputs:
-            if (elements / path.name).read_bytes() != expected[path.name]:
-                raise AssertionError(f"The Dart element fix differs from {path.name}.expect")
+        print(run(["dart", "fix", "--apply", "lib/fixes"], app).strip(), flush=True)
+        for path in fix_inputs:
+            if (fixes / path.name).read_bytes() != expected[path.name]:
+                raise AssertionError(f"The Dart fix differs from {path.name}.expect")
     run(["dart", "analyze", "--fatal-infos", "lib"], app)
     print("The directive and Dart fix consumers analyze cleanly.", flush=True)
     check_package_boundaries(app, command)

@@ -25,8 +25,7 @@ is now `router_builder_generator`.
 
 Route declarations and application imports of `package:router_builder/router_builder.dart`
 work as before. Custom builders that import or export the old Dart builder
-library must update that URI. Start the hosted upgrade once both packages are
-available at 4.0.0.
+library must update that URI.
 
 ### Why
 
@@ -114,13 +113,17 @@ is scanned up to nested package boundaries. Pass a nested package directory or
 a file inside it explicitly when that package is also upgrading. Repeating the
 command after migration reports zero changes. You can also edit the old URI directly.
 
-The deprecated runtime library points developers to the generator, where
-`generateRouteInfoHelperBuilder` and `RouterBuilderError` keep their names.
-The generator also provides `dart fix` element fixes for unprefixed uses.
-Running `dart fix` alone can leave prefixed factory references or re-exports
-unresolved and can drop a `show` clause. Run the dedicated command first to
-retain the full directives. Route annotations and models still come from
-`package:router_builder/router_builder.dart`.
+The builder factory `generateRouteInfoHelperBuilder` and exception
+`RouterBuilderError` keep their names. On Dart 3.11 and 3.12, use the dedicated
+command above to move the library. From Dart 3.13, `dart fix --dry-run` can
+also preview the move for ordinary imports and re-exports, and
+`dart fix --apply` applies it. Add the generator dependency first.
+
+Use the dedicated command above first if you want to preserve every directive.
+On Dart 3.14.0, the generator's bulk element fixes can add an unprefixed
+import alongside an existing prefix or `show` clause. A bulk fix can also skip
+conditional URI alternatives and URIs written as adjacent string literals. The dedicated command handles these
+forms. Review the diff before regenerating.
 
 ### Regenerating and verifying
 
@@ -133,12 +136,35 @@ flutter test
 Review the regenerated `lib/routes.g.dart` with the dependency and import
 changes. The resolved `dart_style` version may change line breaks.
 
-### SDK compatibility
+### SDK and runtime dependencies
 
-Check the generator's Dart SDK constraint and the analyzer range supported by
-your Flutter SDK. For example, Flutter 3.44's `meta` pin allows analyzer
-13.0.0. Applications that use only the v4 runtime do not resolve the generator
-or its analyzer dependency.
+The runtime requires Dart 3.10 or later, matching the minimum already imposed
+by the 3.1.0 dependency graph. The generator requires Dart 3.11 or later.
+The repository example requires Dart 3.12 or later. When regenerating routes,
+the Flutter SDK's dependency pins also apply. For example, Flutter 3.44.0
+can resolve analyzer 13.0.0.
+
+The generated route lookups use `firstWhereOrNull` from `dart_helper_utils`.
+The runtime accepts `>=6.0.1 <8.0.0`. A project with a direct 6.x dependency
+can stay on 6.x. Continue importing `JsonOptions` from
+`package:dart_helper_utils/dart_helper_utils.dart` when passing options to
+`report()`. The example and all three route models' reports were tested with
+6.0.1 on Flutter 3.44.0 and 7.0.1 on Flutter 3.50.1. Choosing helper 7.0.1
+requires Dart 3.13.5 or later. Check its migration notes if your own code
+also uses helper extensions. [Helper 7 changes](https://pub.dev/packages/dart_helper_utils/versions/7.0.1/changelog)
+
+If your lockfile moves to `convert_object` 1.1.2, as required by helper
+7.0.1, check any saved `report()` output containing `ByteData` views or
+negative ISO durations. Reports now encode only the bytes in the view, and
+a duration of −1.25 seconds becomes `-PT1.25S` with
+`DurationStrategy.iso8601`. [Conversion changes](https://pub.dev/packages/convert_object/versions/1.1.2/changelog)
+
+The runtime accepts Equatable 2.0.8 through 3.x. If your lockfile selects
+3.x, two `RouteArgs` with custom payloads of different runtime types can now
+compare equal when the payloads' `==` treats them as equal. Review tests that
+depend on that distinction. With `stringify` disabled, route models now use
+`Object.toString()` where 2.x returned the type name. Use `route.name` for a
+route identifier or `report()` for structured diagnostics.
 
 ### Quick reference (v3 -> v4)
 

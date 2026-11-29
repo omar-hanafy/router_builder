@@ -17,6 +17,10 @@ compatible with the installed Flutter SDK.
 
 ## Validation commands (run before claiming any change done)
 
+Use Dart 3.13 or later for repository-wide analysis. Earlier analyzers cannot
+validate the library-move transform in `lib/fix_data.yaml`. The migration guide
+gives the directive command for apps on Dart 3.11 and 3.12.
+
 ```bash
 flutter test                                 # runtime tests (repo root)
 dart analyze                                 # public_member_api_docs is an ERROR here
@@ -28,9 +32,11 @@ dart tool/validate_plugin.dart               # AI plugin tree: versions, paths, 
 
 For releases run `dart pub publish --dry-run` in `generator/` and
 `tool/stage_runtime_archive.sh HEAD /tmp/router_builder.tar.gz` for the
-runtime, choosing a new archive path. The helper validates the release
-revision without nesting the generator and resolves the archived example.
-Inspect both file lists. Publish the runtime from that verified archive.
+runtime, choosing a new archive path. The runtime tag workflow packages
+`.github/pub-runtime/`, whose links point to the maintained sources. Keep
+new entrypoints and assets represented there. The archive check compares
+its output with the root release files and exercises the archived example
+against the hosted generator. Inspect both packages' file lists.
 
 ## Boundaries
 
@@ -116,8 +122,8 @@ together.
 
 Use annotated `router_builder-vX.Y.Z` tags for the runtime and
 `router_builder_generator-vX.Y.Z` tags for the generator. Tag the reviewed
-merge on `main` and keep every release tag immutable. The generator CI
-requires full points from `pana --exit-code-threshold 0 .` in `generator/`.
-The generator tag workflow validates the manually published first version
-and publishes later versions through pub.dev Trusted Publisher. Authorize
-runtime tags and uploads separately.
+merge on `main` and keep every release tag immutable. Require full points
+from `pana --exit-code-threshold 0 .` for the runtime archive and for
+`generator/`. Each package has its own tag-triggered Trusted Publisher
+workflow and pub.dev registration. The generator workflow validates its
+manually published first version.

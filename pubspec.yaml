@@ -1,5 +1,5 @@
 name: router_builder
-description: Declarative Flutter navigation and deep link generator with typed routes.
+description: Typed route definitions, navigation policies, and deep-link matching for Flutter apps using router_builder_generator.
 version: 4.0.0
 homepage: https://github.com/omar-hanafy/router_builder
 repository: https://github.com/omar-hanafy/router_builder
@@ -13,14 +13,15 @@ topics:
   - deep-linking
 
 environment:
-  sdk: ^3.7.0
+  sdk: ^3.10.0
 
 # Runtime only. The code generator lives in the separate `router_builder_generator`
 # package so that analyzer/build/dart_style never enter a consumer's dependency
 # graph — they would otherwise cap the versions an app can resolve.
 dependencies:
-  dart_helper_utils: '>=6.0.0 <7.0.0'
-  equatable: ^2.0.8
+  # Generated route lookups use collection's firstWhereOrNull export.
+  dart_helper_utils: '>=6.0.1 <8.0.0'
+  equatable: '>=2.0.8 <4.0.0'
   flutter:
     sdk: flutter
 
