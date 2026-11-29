@@ -37,6 +37,16 @@ gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$source_sha/pulls" |
         and .merged_at != null and .merge_commit_sha == $sha)
   ' >/dev/null || { echo "No merged main PR has merge SHA $source_sha." >&2; exit 1; }
 
+# Only release the source after Pana has read the corrected public default.
+main_run=$(gh api --paginate --slurp \
+  "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yaml/runs?event=push&branch=main&head_sha=$source_sha" |
+  jq -er --arg sha "$source_sha" '[.[].workflow_runs[] | select(.head_sha == $sha and .event == "push" and .head_branch == "main")] | max_by(.id) | select(.conclusion == "success") | .id') ||
+  { echo "Missing successful main CI for $source_sha." >&2; exit 1; }
+gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$main_run/jobs?per_page=100" |
+  jq -e '[.[].jobs[] | select(.conclusion == "success") | .name] |
+    contains(["router_builder (runtime)", "router_builder_generator (latest)"])' >/dev/null ||
+  { echo "Runtime and generator package checks must pass on main." >&2; exit 1; }
+
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 # Run the tools that were reviewed with this particular source revision.

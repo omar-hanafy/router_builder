@@ -23,6 +23,7 @@ jobs:
       (github.event_name == 'push' && !github.event.created && !github.event.deleted)
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       pull-requests: read
     steps:
